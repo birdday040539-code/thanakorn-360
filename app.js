@@ -1,0 +1,28 @@
+const DB_NAME='thanakorn360', DB_VERSION=1, STORE='records';
+const $=s=>document.querySelector(s);
+const money=n=>'฿'+Number(n||0).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE,{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function save(record){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(record);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);});}
+async function all(){const db=await openDB();return new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result.sort((a,b)=>b.date.localeCompare(a.date)));r.onerror=()=>reject(r.error);});}
+function fileToDataURL(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file);});}
+function dateToday(s){return (s||'').slice(0,10)===new Date().toISOString().slice(0,10);}
+async function refresh(){
+ const rows=await all(), today=rows.filter(x=>dateToday(x.date));
+ const income=today.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0);
+ const expense=today.filter(x=>x.type==='expense'||x.type==='fuel').reduce((s,x)=>s+x.amount,0);
+ const fuel=today.filter(x=>x.type==='fuel').reduce((s,x)=>s+x.amount,0);
+ const distance=today.filter(x=>x.type==='mileage').reduce((s,x)=>s+x.distance,0);
+ $('#netToday').textContent=money(income-expense);$('#incomeToday').textContent=money(income);$('#expenseToday').textContent=money(expense);$('#fuelToday').textContent=money(fuel);$('#distanceToday').textContent=distance.toLocaleString('th-TH')+' กม.';
+ $('#history').innerHTML=rows.length?rows.slice(0,12).map(x=>`<div class="history-item"><div><strong>${escapeHTML(x.title)}</strong><small>${new Date(x.date).toLocaleString('th-TH')} ${x.receipts?.length?' · มีใบเสร็จ '+x.receipts.length+' รูป':''}</small></div><div class="amount">${x.type==='income'?'+':'−'}${money(x.amount??0)}</div></div>`).join(''):'<p class="muted">ยังไม่มีรายการบันทึก</p>';
+}
+function escapeHTML(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.entry-form').forEach(f=>f.classList.add('hidden'));$('#'+b.dataset.tab+'Form').classList.remove('hidden');}));
+['income','expense','fuel'].forEach(type=>$('#'+type+'Form').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=new FormData(f),amount=Number(d.get('amount'));if(!(amount>0))return alert('กรุณากรอกจำนวนเงินให้มากกว่า 0');const record={id:crypto.randomUUID(),type,date:d.get('date'),amount,title:type==='income'?`${d.get('category')} · ${d.get('note')||'รายรับ'}`:type==='expense'?`${d.get('category')} · ${d.get('note')||'รายจ่าย'}`:`เติมน้ำมัน · ${d.get('station')||'ไม่ระบุปั๊ม'}`,createdAt:new Date().toISOString()};
+ if(type==='fuel'){record.litres=Number(d.get('litres'));record.odometer=Number(d.get('odometer'));record.fuelType=d.get('fuelType');record.fullTank=d.get('fullTank')==='on';record.station=d.get('station');record.receipts=await Promise.all([...f.elements.receipts.files].map(fileToDataURL));if(!(record.litres>0))return alert('กรุณากรอกจำนวนลิตรให้ถูกต้อง');}
+ await save(record);f.reset();f.elements.date.value=nowLocal();await refresh();alert('บันทึกข้อมูลในอุปกรณ์นี้แล้ว');}));
+$('#mileageForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=new FormData(f),start=Number(d.get('start')),end=Number(d.get('end'));if(end<start)return alert('เลขไมล์สิ้นสุดต้องไม่น้อยกว่าเลขไมล์เริ่มต้น');await save({id:crypto.randomUUID(),type:'mileage',date:d.get('date')+'T23:59',start,end,distance:end-start,amount:0,title:'ระยะทางประจำวัน · '+(end-start)+' กม.',createdAt:new Date().toISOString()});f.reset();await refresh();alert('บันทึกระยะทางแล้ว');});
+$('#exportCsv').addEventListener('click',async()=>{const rows=await all(),head=['วันที่','ประเภท','รายการ','จำนวนเงิน','ระยะทางกม.','จำนวนลิตร','เลขไมล์','จำนวนใบเสร็จ'];const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const lines=[head,...rows.map(x=>[x.date,x.type,x.title,x.amount??'',x.distance??'',x.litres??'',x.odometer??'',x.receipts?.length??0])].map(r=>r.map(q).join(',')).join('\r\n');const blob=new Blob(['\ufeff'+lines],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='thanakorn-360-records.csv';a.click();URL.revokeObjectURL(url);});
+window.addEventListener('online',()=>$('#syncStatus').textContent='ออนไลน์ · รอเชื่อมระบบคลาวด์');window.addEventListener('offline',()=>$('#syncStatus').textContent='ออฟไลน์พร้อมบันทึก');
+document.querySelectorAll('input[type="datetime-local"]').forEach(x=>x.value=nowLocal());$('#mileageForm input[type="date"]').value=new Date().toISOString().slice(0,10);
+refresh().catch(err=>{console.error(err);alert('เปิดฐานข้อมูลไม่ได้ กรุณาเปิดผ่านเว็บเซิร์ฟเวอร์หรือโฮสต์ที่รองรับ');});

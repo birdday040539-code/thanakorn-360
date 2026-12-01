@@ -1,0 +1,9 @@
+{
+  "name": "THANAKORN 360",
+  "short_name": "THANAKORN 360",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f4",
+  "theme_color": "#14251f",
+  "description": "ระบบจัดการรายรับ รายจ่าย น้ำมัน และระยะทาง"
+}

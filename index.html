@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14251f">
+  <meta name="description" content="THANAKORN 360 ระบบบันทึกรายรับ รายจ่าย น้ำมัน และระยะทาง">
+  <title>THANAKORN 360</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><div class="brand">THANAKORN <span>360</span></div><div class="subtitle">FINANCE & RIDER MANAGEMENT</div></div>
+    <span id="syncStatus" class="status">ออฟไลน์พร้อมบันทึก</span>
+  </header>
+  <main class="container">
+    <section class="hero">
+      <p class="eyebrow">ภาพรวมวันนี้</p>
+      <div class="profit" id="netToday">฿0.00</div>
+      <div class="profit-label">กำไรสุทธิจากรายการที่บันทึก</div>
+      <div class="stats">
+        <article><small>รายรับ</small><strong id="incomeToday">฿0.00</strong></article>
+        <article><small>รายจ่าย</small><strong id="expenseToday">฿0.00</strong></article>
+        <article><small>ระยะทาง</small><strong id="distanceToday">0 กม.</strong></article>
+        <article><small>เติมน้ำมัน</small><strong id="fuelToday">฿0.00</strong></article>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>บันทึกรายการ</h2>
+      <nav class="tabs" aria-label="เมนูบันทึก">
+        <button class="tab active" data-tab="income">รายรับ</button>
+        <button class="tab" data-tab="expense">รายจ่าย</button>
+        <button class="tab" data-tab="fuel">เติมน้ำมัน</button>
+        <button class="tab" data-tab="mileage">เลขไมล์</button>
+      </nav>
+
+      <form id="incomeForm" class="entry-form">
+        <label>วันที่และเวลา<input name="date" type="datetime-local" required></label>
+        <label>ประเภทงาน<select name="category"><option>GrabBike</option><option>GrabFood</option><option>GrabExpress</option><option>Bolt</option><option>อื่น ๆ</option></select></label>
+        <label>รายละเอียด<input name="note" placeholder="เช่น รายได้รอบเช้า"></label>
+        <label>จำนวนเงิน (บาท)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <button class="primary" type="submit">บันทึกรายรับ</button>
+      </form>
+
+      <form id="expenseForm" class="entry-form hidden">
+        <label>วันที่และเวลา<input name="date" type="datetime-local" required></label>
+        <label>ประเภท<select name="category"><option>ค่าอาหาร</option><option>ค่าซ่อมรถ</option><option>ค่าอะไหล่</option><option>ค่าโทรศัพท์</option><option>อื่น ๆ</option></select></label>
+        <label>รายละเอียด<input name="note" placeholder="รายละเอียดค่าใช้จ่าย"></label>
+        <label>จำนวนเงิน (บาท)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <button class="primary" type="submit">บันทึกรายจ่าย</button>
+      </form>
+
+      <form id="fuelForm" class="entry-form hidden">
+        <label>วันที่และเวลา<input name="date" type="datetime-local" required></label>
+        <label>สถานีบริการ<input name="station" placeholder="ชื่อปั๊มน้ำมัน"></label>
+        <label>ชนิดน้ำมัน<input name="fuelType" placeholder="เช่น แก๊สโซฮอล์ 91"></label>
+        <div class="two">
+          <label>จำนวนเงิน (บาท)<input name="amount" type="number" min="0" step="0.01" required></label>
+          <label>จำนวนลิตร<input name="litres" type="number" min="0" step="0.001" required></label>
+        </div>
+        <label>เลขไมล์ขณะเติม (กม.)<input name="odometer" type="number" min="0" step="1" required></label>
+        <label class="check"><input name="fullTank" type="checkbox"> เติมเต็มถัง</label>
+        <label>ใบเสร็จ (เลือกได้หลายรูป)<input name="receipts" type="file" accept="image/*" multiple></label>
+        <p class="hint">รูปใบเสร็จจะเก็บไว้ในอุปกรณ์นี้ก่อน รองรับการบันทึกขณะออฟไลน์</p>
+        <button class="primary" type="submit">บันทึกการเติมน้ำมัน</button>
+      </form>
+
+      <form id="mileageForm" class="entry-form hidden">
+        <label>วันที่<input name="date" type="date" required></label>
+        <div class="two">
+          <label>เลขไมล์เริ่มต้น<input name="start" type="number" min="0" required></label>
+          <label>เลขไมล์สิ้นสุด<input name="end" type="number" min="0" required></label>
+        </div>
+        <label>หมายเหตุ<input name="note" placeholder="เช่น วิ่งงาน Grab"></label>
+        <button class="primary" type="submit">บันทึกระยะทาง</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="section-head"><h2>ประวัติล่าสุด</h2><button id="exportCsv" class="secondary">ส่งออก CSV</button></div>
+      <div id="history" class="history"><p class="muted">ยังไม่มีรายการบันทึก</p></div>
+    </section>
+    <p class="footnote">เวอร์ชันโครงร่าง: บันทึกในอุปกรณ์นี้ก่อน ระบบซิงก์คลาวด์และส่งออก Excel/PDF/JPEG จะเพิ่มในขั้นถัดไป</p>
+  </main>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(console.error));
+  </script>
+</body>
+</html>
